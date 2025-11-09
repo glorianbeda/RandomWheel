@@ -1,0 +1,334 @@
+<!doctype html>
+<html lang="id">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<title>Roda Putar Acak — Random Wheel</title>
+
+		<link
+			href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;800&display=swap"
+			rel="stylesheet"
+		/>
+
+		<script src="https://cdn.tailwindcss.com"></script>
+
+		<script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/latest/TweenMax.min.js"></script>
+
+		<script>
+			// Loader Winwheel (dibiarkan di HTML agar bisa load duluan)
+			(function () {
+				const cdns = [
+					"https://cdn.jsdelivr.net/gh/zarocknz/javascript-winwheel/Winwheel.js",
+					"https://dougtesting.net/winwheel/Winwheel.js",
+				];
+
+				function loadScript(url) {
+					return new Promise((resolve, reject) => {
+						const s = document.createElement("script");
+						s.src = url;
+						s.async = true;
+						s.onload = () => resolve(url);
+						s.onerror = () => reject(url);
+						document.head.appendChild(s);
+					});
+				}
+
+				async function loadSequential() {
+					for (const u of cdns) {
+						try {
+							await loadScript(u);
+							console.info("Winwheel loaded from", u);
+							window.__winwheelLoaded = true;
+							return;
+						} catch (e) {
+							console.warn("Failed to load Winwheel from", u);
+						}
+					}
+					console.log(
+						"All Winwheel CDN attempts failed. Using internal renderer.",
+					);
+					window.__winwheelLoaded = false;
+				}
+
+				window.WinwheelLoader = loadSequential();
+			})();
+		</script>
+
+		<style>
+			:root {
+				--bg-page: #121212;
+				--bg-card: #1f1f1f;
+				--text-main: #e0e0e0;
+				--text-secondary: #888888;
+				--accent: #14b8a6;
+			}
+			html,
+			body {
+				height: 100%;
+			}
+			body {
+				background: var(--bg-page);
+				color: var(--text-main);
+				font-family:
+					"Inter",
+					system-ui,
+					-apple-system,
+					Segoe UI,
+					Roboto,
+					"Helvetica Neue",
+					Arial;
+			}
+			.modal-backdrop {
+				background: rgba(0, 0, 0, 0.6);
+			}
+			.disabled-opacity {
+				opacity: 0.6;
+				pointer-events: none;
+			}
+			canvas {
+				image-rendering: optimizeQuality;
+			}
+			textarea::-webkit-scrollbar {
+				width: 8px;
+				height: 8px;
+			}
+			textarea::-webkit-scrollbar-thumb {
+				background: #3b3b3b;
+				border-radius: 999px;
+			}
+		</style>
+	</head>
+
+	<body>
+		<main class="min-h-screen flex items-center justify-center p-4">
+			<div class="w-full max-w-6xl">
+				<div
+					class="bg-[var(--bg-card)] rounded-xl shadow-[0_8px_30px_rgba(0,0,0,0.6)] p-4 md:p-6 flex flex-col md:flex-row gap-6"
+				>
+					<section
+						id="panelWheel"
+						class="w-full order-first md:order-2 md:w-2/3 flex flex-col items-center justify-center relative"
+					>
+						<div
+							class="w-full h-full rounded-xl p-4 bg-[var(--bg-card)] shadow-[0_8px_40px_rgba(20,184,166,0.06)] flex flex-col justify-center items-center gap-4"
+						>
+							<div class="w-full max-w-xl">
+								<canvas
+									id="canvasRoda"
+									class="w-full aspect-square rounded-lg"
+								></canvas>
+							</div>
+
+							<div
+								class="w-full flex flex-col items-center gap-3"
+							>
+								<button
+									id="spinButton"
+									class="bg-blue-600 hover:bg-blue-500 text-white font-bold rounded-full py-4 px-8 shadow-[0_8px_30px_rgba(59,130,246,0.12)] mt-4"
+								>
+									PUTAR!
+								</button>
+								<p
+									id="spinNote"
+									class="text-xs text-[var(--text-secondary)] mt-2"
+								>
+									Tekan untuk memutar. Tombol akan
+									dinonaktifkan saat berputar.
+								</p>
+							</div>
+						</div>
+					</section>
+
+					<section
+						id="panelInputs"
+						class="w-full order-last md:order-1 md:w-1/3 flex flex-col gap-4"
+					>
+						<div class="p-4 bg-[rgba(255,255,255,0.02)] rounded-lg">
+							<div class="flex items-center justify-between mb-4">
+								<h2 class="text-lg font-semibold">Opsi Roda</h2>
+								<div
+									class="text-sm text-[var(--text-secondary)]"
+								>
+									Dark • Inter
+								</div>
+							</div>
+
+							<div class="mb-4">
+								<div class="flex gap-2" role="tablist">
+									<button
+										id="tabText"
+										class="tabBtn px-3 py-2 rounded-lg text-sm bg-[rgba(255,255,255,0.02)] border border-transparent hover:border-[rgba(255,255,255,0.04)]"
+										role="tab"
+										aria-selected="true"
+									>
+										Teks Manual
+									</button>
+									<button
+										id="tabGen"
+										class="tabBtn px-3 py-2 rounded-lg text-sm bg-transparent text-[var(--text-secondary)] hover:bg-[rgba(255,255,255,0.02)]"
+										role="tab"
+										aria-selected="false"
+									>
+										Generator Angka
+									</button>
+								</div>
+							</div>
+
+							<div id="tabContentText" class="tabContent">
+								<textarea
+									id="textOptions"
+									class="w-full min-h-[200px] bg-[#2A2A2A] text-[var(--text-main)] border border-gray-600 focus:border-[var(--accent)] focus:ring-[var(--accent)] p-3 rounded-lg resize-vertical"
+									placeholder="Masukkan opsi di sini. Pisahkan dengan baris baru (Enter)..."
+								></textarea>
+							</div>
+
+							<div id="tabContentGen" class="tabContent hidden">
+								<div class="flex gap-2">
+									<div class="flex-1">
+										<label
+											class="text-[var(--text-secondary)] text-sm"
+											>Min</label
+										>
+										<input
+											type="number"
+											id="minAngka"
+											class="w-full mt-1 p-2 rounded-lg bg-[#2A2A2A] border border-gray-600 text-[var(--text-main)]"
+											value="1"
+										/>
+									</div>
+									<div class="flex-1">
+										<label
+											class="text-[var(--text-secondary)] text-sm"
+											>Max</label
+										>
+										<input
+											type="number"
+											id="maxAngka"
+											class="w-full mt-1 p-2 rounded-lg bg-[#2A2A2A] border border-gray-600 text-[var(--text-main)]"
+											value="10"
+										/>
+									</div>
+								</div>
+								<div class="mt-3">
+									<button
+										id="generateNumbersButton"
+										class="bg-gray-600 hover:bg-gray-500 text-white px-4 py-2 rounded-lg shadow-sm"
+									>
+										Generate Angka
+									</button>
+									<p
+										id="genError"
+										class="text-xs text-red-400 mt-2 hidden"
+									></p>
+								</div>
+							</div>
+
+							<div class="mt-4">
+								<button
+									id="updateWheelButton"
+									class="bg-blue-600 hover:bg-blue-500 text-white px-4 py-3 rounded-lg w-full font-semibold animate-pulse shadow-[0_6px_16px_rgba(20,184,166,0.12)]"
+								>
+									Perbarui Roda
+								</button>
+								<p
+									id="updateNote"
+									class="text-xs text-[var(--text-secondary)] mt-2"
+								>
+									Minimal 2 opsi untuk membuat roda.
+								</p>
+							</div>
+						</div>
+
+						<div
+							class="p-4 rounded-lg bg-[rgba(255,255,255,0.02)] text-sm text-[var(--text-secondary)]"
+						>
+							<div class="flex items-center justify-between mb-2">
+								<strong>Daftar Pemenang</strong>
+								<div class="flex gap-2">
+									<button
+										id="undoBtn"
+										class="px-2 py-1 rounded bg-gray-700 hover:bg-gray-600 text-xs"
+									>
+										Undo
+									</button>
+									<button
+										id="redoBtn"
+										class="px-2 py-1 rounded bg-gray-700 hover:bg-gray-600 text-xs"
+									>
+										Redo
+									</button>
+									<button
+										id="resetBtn"
+										class="px-2 py-1 rounded bg-red-800 hover:bg-red-700 text-xs"
+									>
+										Reset All
+									</button>
+								</div>
+							</div>
+
+							<ul
+								id="winnersList"
+								class="max-h-40 overflow-auto p-2 space-y-2"
+							></ul>
+
+							<div
+								id="winnersEmpty"
+								class="text-xs text-[var(--text-secondary)] mt-2"
+							>
+								Belum ada pemenang.
+							</div>
+						</div>
+
+						<div
+							class="p-4 rounded-lg bg-[rgba(255,255,255,0.02)] text-sm text-[var(--text-secondary)]"
+						>
+							<p class="mb-2">
+								<strong>Tips:</strong> Gunakan tab
+								<em>Teks Manual</em> untuk daftar, atau
+								<em>Generator Angka</em> untuk rentang angka.
+							</p>
+							<p class="text-xs">
+								Roda akan diperbarui saat Anda menekan tombol
+								<em>Perbarui Roda</em>.
+							</p>
+						</div>
+					</section>
+				</div>
+			</div>
+		</main>
+
+		<div
+			id="resultModal"
+			class="fixed inset-0 hidden items-center justify-center z-50"
+		>
+			<div class="modal-backdrop absolute inset-0"></div>
+			<div
+				class="bg-[var(--bg-card)] rounded-xl p-6 z-10 w-11/12 max-w-md shadow-[0_10px_40px_rgba(0,0,0,0.6)]"
+			>
+				<h3 class="text-xl font-bold mb-2">Pemenangnya adalah...</h3>
+				<div
+					id="winnerName"
+					class="text-2xl font-extrabold text-[var(--accent)] mb-4"
+				>
+					-
+				</div>
+				<div class="flex justify-end gap-2">
+					<button
+						id="closeModalBtn"
+						class="px-4 py-2 rounded-lg bg-gray-700 hover:bg-gray-600"
+					>
+						Tutup
+					</button>
+					<button
+						id="closeModalBtn2"
+						class="px-4 py-2 rounded-lg bg-[var(--accent)] hover:brightness-110 text-black font-semibold"
+					>
+						OK
+					</button>
+				</div>
+			</div>
+		</div>
+
+		<script src="script.js"></script>
+	</body>
+</html>
